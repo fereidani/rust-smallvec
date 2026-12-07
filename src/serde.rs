@@ -49,6 +49,8 @@ impl<'de, Item: Deserialize<'de>, const INLINE: usize> Deserialize<'de>
     }
 }
 
+const MAX_RESERVE_BYTES: usize = 1024 * 1024;
+
 struct SmallVecVisitor<Item, const INLINE: usize> {
     phantom: PhantomData<Item>
 }
@@ -65,7 +67,10 @@ impl<'de, Item: Deserialize<'de>, const INLINE: usize> Visitor<'de>
 
     #[inline]
     fn visit_seq<B: SeqAccess<'de>>(self, mut seq: B) -> Result<Self::Value, B::Error> {
-        let length = seq.size_hint().unwrap_or(0);
+        let length = seq
+            .size_hint()
+            .unwrap_or(0)
+            .min(MAX_RESERVE_BYTES / size_of::<Item>().max(1));
         let mut values = SmallVec::new();
         values.try_reserve(length).map_err(B::Error::custom)?;
 
